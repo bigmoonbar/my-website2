@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>冬日粒子聖誕場景</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #03030b;
+}
+
+body {
+    position: relative;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+</style>
+</head>
+
+<body>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let width, height;
+let heartParticles = [];
+let treeParticles = [];
+let snowflakes = [];
+let trunkParticles = [];
+
+let HEART_COUNT = 3078;
+let TREE_COUNT = 1800;
+let SNOW_COUNT = 180;
+let TRUNK_COUNT = 180;
+
+let marqueeX = null;
+let lastFrame = 0;
+
+const MARQUEE_SPEED = 210;
+
+function isMobile() {
+    return width < 768;
+}
+
+// 畫面自適應
+function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    HEART_COUNT = isMobile() ? 1600 : 3078;
+    TREE_COUNT = isMobile() ? 1000 : 1800;
+    SNOW_COUNT = isMobile() ? 90 : 180;
+
+    adjustParticles(heartParticles, HEART_COUNT, HeartParticle);
+    adjustParticles(treeParticles, TREE_COUNT, TreeParticle);
+    adjustParticles(snowflakes, SNOW_COUNT, Snowflake);
+
+    marqueeX = null;
+}
+
+function adjustParticles(array, count, ParticleClass) {
+    while (array.length < count) {
+        array.push(new ParticleClass());
+    }
+
+    while (array.length > count) {
+        array.pop();
+    }
+}
+
+window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", resize);
+
+// 愛心形狀
+function heartPosition(t) {
+    return {
+        x: 16 * Math.pow(Math.sin(t), 3),
+        y: -(13 * Math.cos(t)
+            - 5 * Math.cos(2 * t)
+            - 2 * Math.cos(3 * t)
+            - Math.cos(4 * t))
+    };
+}
+
+// 愛心粒子
+class HeartParticle {
+    constructor() {
+        const t = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random());
+        const p = heartPosition(t);
+
+        this.x = p.x * r;
+        this.y = p.y * r;
+        this.size = Math.random() * 1.5 + 0.5;
+        this.alpha = Math.random() * 0.6 + 0.4;
+        this.phase = Math.random() * Math.PI * 2;
+        this.color = Math.random();
+    }
+
+    draw(beat, scale, time) {
+        const x = width * 0.5 + this.x * scale * beat;
+        const y = height * 0.5 + this.y * scale * beat;
+
+        const glow = 0.65 + 0.35 *
+            Math.sin(time * 3 + this.phase);
+
+        ctx.beginPath();
+        ctx.arc(x, y, this.size, 0, Math.PI * 2);
+
+        ctx.fillStyle = this.color > 0.5
+            ? `rgba(255,45,110,${this.alpha * glow})`
+            : `rgba(255,130,190,${this.alpha * glow})`;
+
+        ctx.shadowBlur = 7;
+        ctx.shadowColor = "#ff2266";
+        ctx.fill();
+    }
+}
+
+// 聖誕樹粒子
+class TreeParticle {
+    constructor() {
+        const h = Math.random();
+
+        this.y = h;
+        this.x = (Math.random() * 2 - 1) * h * 0.65;
+
+        this.size = Math.random() * 1.8 + 0.5;
+        this.phase = Math.random() * Math.PI * 2;
+        this.alpha = Math.random() * 0.7 + 0.3;
+
+        const colors = [
+            [0, 255, 130],
+            [0, 190, 95],
+            [80, 255, 170],
+            [255, 70, 100],
+            [255, 220, 100],
+            [100, 210, 255]
+        ];
+
+        this.color = colors[
+            Math.floor(Math.random() * colors.length)
+        ];
+
+        this.isLight = Math.random() > 0.82;
+    }
+
+    draw(cx, cy, treeHeight, time) {
+        const x = cx + this.x * treeHeight;
+        const y = cy + this.y * treeHeight;
+
+        const glow = 0.55 + 0.45 *
+            Math.sin(time * 2.5 + this.phase);
+
+        ctx.beginPath();
+        ctx.arc(
+            x,
+            y,
+            this.isLight ? this.size * 1.5 : this.size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle =
+            `rgba(${this.color[0]},${this.color[1]},${this.color[2]},${this.alpha * glow})`;
+
+        ctx.shadowColor =
+            `rgb(${this.color.join(",")})`;
+
+        ctx.shadowBlur = this.isLight ? 14 : 5;
+        ctx.fill();
+    }
+}
+
+// 樹幹粒子
+class TreeTrunkParticle {
+    constructor() {
+        this.x = Math.random() - 0.5;
+        this.y = Math.random();
+        this.size = Math.random() * 1.8 + 0.5;
+        this.phase = Math.random() * Math.PI * 2;
+    }
+}
+
+for (let i = 0; i < TRUNK_COUNT; i++) {
+    trunkParticles.push(new TreeTrunkParticle());
+}
+
+function drawTreeTrunk(cx, cy, treeHeight, time) {
+    const trunkHeight = treeHeight * 0.15;
+    const trunkWidth = treeHeight * 0.055;
+
+    trunkParticles.forEach(p => {
+        const glow = 0.6 + 0.4 *
+            Math.sin(time * 2 + p.phase);
+
+        const x = cx + p.x * trunkWidth;
+        const y = cy + treeHeight * 0.85 +
+            p.y * trunkHeight;
+
+        ctx.beginPath();
+        ctx.arc(x, y, p.size, 0, Math.PI * 2);
+
+        ctx.fillStyle = `rgba(180,110,65,${glow})`;
+        ctx.shadowColor = "#b87945";
+        ctx.shadowBlur = 5;
+        ctx.fill();
+    });
+}
+
+// 聖誕樹星星
+function drawStar(cx, cy, radius, time) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    const glow = 0.7 + 0.3 *
+        Math.sin(time * 2);
+
+    ctx.beginPath();
+
+    for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        const r = i % 2 === 0
+            ? radius
+            : radius * 0.42;
+
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255,220,100,${glow})`;
+    ctx.shadowColor = "#ffe27a";
+    ctx.shadowBlur = 25;
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// 雪花
+class Snowflake {
+    constructor() {
+        this.reset(true);
+    }
+
+    reset(initial = false) {
+        this.x = Math.random() * width;
+        this.y = initial ? Math.random() * height : -10;
+
+        this.size = Math.random() * 2.5 + 0.8;
+        this.speed = Math.random() * 1.2 + 0.4;
+        this.wind = Math.random() * 0.8 - 0.4;
+        this.phase = Math.random() * Math.PI * 2;
+        this.alpha = Math.random() * 0.65 + 0.25;
+    }
+
+    draw(time, delta) {
+        this.y += this.speed * delta;
+
+        this.x += (
+            this.wind +
+            Math.sin(time * 1.5 + this.phase) * 0.5
+        ) * delta;
+
+        if (this.y > height + 10) {
+            this.reset();
+        }
+
+        if (this.x < -10) this.x = width + 10;
+        if (this.x > width + 10) this.x = -10;
+
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+
+        ctx.fillStyle = `rgba(230,245,255,${this.alpha})`;
+        ctx.shadowColor = "#bdeaff";
+        ctx.shadowBlur = 8;
+        ctx.fill();
+    }
+}
+
+// 水平跑馬燈：由右往左循環
+function drawMarquee(delta) {
+    const text = "辛苦了，小可愛";
+
+    const fontSize = Math.min(
+        48,
+        height * 0.07,
+        width * 0.08
+    );
+
+    ctx.save();
+
+    ctx.font = `bold ${fontSize}px "Microsoft JhengHei", sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+
+    const textWidth = ctx.measureText(text).width;
+
+    const heartCenterX = width * 0.5;
+    const heartScale = Math.min(width, height) / 43 * 0.9;
+
+    const leftLimit = heartCenterX - heartScale * 16;
+    const rightLimit = heartCenterX + heartScale * 16;
+
+    if (marqueeX === null) {
+        marqueeX = rightLimit;
+    }
+
+    marqueeX -= MARQUEE_SPEED * delta / 60;
+
+    if (marqueeX < leftLimit - textWidth) {
+        marqueeX = rightLimit;
+    }
+
+    // 僅顯示在愛心範圍
+    ctx.beginPath();
+    ctx.rect(
+        leftLimit,
+        height * 0.38,
+        rightLimit - leftLimit,
+        height * 0.24
+    );
+    ctx.clip();
+
+    ctx.fillStyle = "#ff8db8";
+    ctx.shadowColor = "#ff2879";
+    ctx.shadowBlur = 20;
+
+    ctx.fillText(text, marqueeX, height * 0.5);
+
+    ctx.restore();
+}
+
+// 初始化
+resize();
+
+// 主動畫
+function animate(timestamp = 0) {
+    const delta = lastFrame
+        ? Math.min((timestamp - lastFrame) / 16.667, 2)
+        : 1;
+
+    lastFrame = timestamp;
+
+    ctx.fillStyle = "rgba(3,3,11,0.2)";
+    ctx.fillRect(0, 0, width, height);
+
+    const time = timestamp * 0.001;
+
+    // 愛心呼吸
+    const beat = 1 + 0.055 *
+        (0.5 - 0.5 *
+        Math.cos(time * Math.PI / 2));
+
+    // 愛心置中，縮小10%
+    const heartScale = Math.min(width, height) / 43 * 0.9;
+
+    // 聖誕樹位置與尺寸
+    const treeX = width * 0.18;
+    const treeHeight = Math.min(height * 0.65, 430) * 0.9;
+    const treeY = height * 0.5 - treeHeight * 0.5;
+
+    // 聖誕樹
+    treeParticles.forEach(p => {
+        p.draw(treeX, treeY, treeHeight, time);
+    });
+
+    drawTreeTrunk(treeX, treeY, treeHeight, time);
+
+    drawStar(
+        treeX,
+        treeY - 8,
+        Math.min(15, treeHeight * 0.035),
+        time
+    );
+
+    // 愛心粒子
+    heartParticles.forEach(p => {
+        p.draw(beat, heartScale, time);
+    });
+
+    // 跑馬燈
+    drawMarquee(delta);
+
+    // 雪花
+    snowflakes.forEach(snow => {
+        snow.draw(time, delta);
+    });
+
+    ctx.shadowBlur = 0;
+
+    requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+
+</script>
+</body>
+</html>
